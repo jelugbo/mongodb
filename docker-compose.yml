@@ -1,0 +1,89 @@
+
+services:
+  # -----------------------------------------------------------------
+  # 1. MongoDB Replica Set Nodes
+  # -----------------------------------------------------------------
+  mongo_main:
+    image: mongo:latest
+    container_name: mongo_main
+    hostname: mongo_main
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: lucas
+      MONGO_INITDB_ROOT_PASSWORD: L00krat1ve
+    ports:
+      # Host port 27017 exposed for the primary node
+      - "27017:27017" 
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/etc/mongo/keyfile", "--auth", "--bind_ip_all"]
+    networks:
+      - db_network
+    volumes:
+      - mongo_main_data:/data/db 
+      - ./keyfile:/etc/mongo/keyfile
+
+  mongo_sec:
+    image: mongo:latest
+    container_name: mongo_sec
+    hostname: mongo_sec
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: lucas
+      MONGO_INITDB_ROOT_PASSWORD: L00krat1ve
+    ports:
+      # Host port 27018 exposed for the secondary node
+      - "27018:27017" 
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/etc/mongo/keyfile", "--auth", "--bind_ip_all"]
+    networks:
+      - db_network
+    volumes:
+      - mongo_sec_data:/data/db
+      - ./keyfile:/etc/mongo/keyfile
+      
+  mongo_tri:
+    image: mongo:latest
+    container_name: mongo_tri
+    hostname: mongo_tri
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: lucas
+      MONGO_INITDB_ROOT_PASSWORD: L00krat1ve
+    ports:
+      # Host port 27019 exposed for the tertiary node
+      - "27019:27017" 
+    command: ["mongod", "--replSet", "rs0", "--keyFile", "/etc/mongo/keyfile", "--auth", "--bind_ip_all"]
+    networks:
+      - db_network
+    volumes:
+      - mongo_tri_data:/data/db
+      - ./keyfile:/etc/mongo/keyfile
+      
+  # -----------------------------------------------------------------
+  # 2. Replica Set Initialization Service
+  #    NOTE: This script uses the internal container names (mongo_main:27017)
+  #    for communication, as the host ports are irrelevant to the internal Docker network.
+  # -----------------------------------------------------------------
+  mongo-init-replica:
+    image: mongo:latest
+    container_name: mongo-init-replica
+    depends_on:
+      - mongo_main
+      - mongo_sec
+      - mongo_tri
+    volumes:
+      - ./init-mongo.sh:/init-mongo.sh
+    entrypoint: ["/bin/bash", "/init-mongo.sh"]
+    networks:
+      - db_network
+    restart: "no" 
+
+# -----------------------------------------------------------------
+# 3. Network and Volumes
+# -----------------------------------------------------------------
+networks:
+  db_network:
+    driver: bridge
+
+volumes:
+  mongo_main_data:
+  mongo_sec_data:
+  mongo_tri_data:
